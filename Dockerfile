@@ -1,9 +1,11 @@
-# syntax=docker/dockerfile:1
+FROM public.ecr.aws/docker/library/node:22-bookworm-slim AS bun-binary
 ARG BUN_VERSION=1.3.1
-FROM oven/bun:${BUN_VERSION}-slim AS bun-binary
+RUN npm install --global "bun@${BUN_VERSION}" \
+    && install "$(readlink -f "$(command -v bun)")" /bun \
+    && /bun --version
 
 FROM public.ecr.aws/docker/library/node:22-bookworm-slim AS build-base
-COPY --from=bun-binary /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=bun-binary /bun /usr/local/bin/bun
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
@@ -70,7 +72,7 @@ ENV EXPO_PUBLIC_API_URL=/api
 RUN bun run --cwd apps/mobile build:web
 
 FROM public.ecr.aws/docker/library/debian:bookworm-slim AS api
-COPY --from=bun-binary /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=bun-binary /bun /usr/local/bin/bun
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates tzdata && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0
