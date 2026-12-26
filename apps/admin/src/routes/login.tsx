@@ -7,11 +7,13 @@ import { useTheme } from "../lib/ui";
 import { Button, Card, Field, Input } from "../components/ui";
 
 export function LoginPage() {
-  const { signIn, isSigningIn } = useSession();
+  const { signIn, signInWithInvite, isSigningIn } = useSession();
   const { theme, toggle } = useTheme();
   const { language, setLanguage, t } = useLanguage();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
+  const [recovering, setRecovering] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function onSubmit(event: FormEvent) {
@@ -19,7 +21,8 @@ export function LoginPage() {
     setError(null);
 
     try {
-      await signIn(username, password);
+      if (recovering) await signInWithInvite(inviteCode);
+      else await signIn(username, password);
     } catch (cause) {
       setError(translateError(cause, t));
     }
@@ -37,29 +40,29 @@ export function LoginPage() {
         </div>
 
         <form className="stack gap-6" onSubmit={onSubmit}>
-          <Field label={t("auth.username")}>
-            <Input
-              dir="ltr"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              autoComplete="username"
-              autoFocus
-              required
-            />
-          </Field>
-
-          <Field label={t("auth.password")} error={error}>
-            <Input
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete="current-password"
-              required
-            />
-          </Field>
+          {recovering ? (
+            <>
+              <p className="t-body-sm muted">{t("admin.recoveryInstructions")}</p>
+              <Field label={t("team.inviteCode")} error={error}>
+                <Input dir="ltr" value={inviteCode} onChange={(event) => setInviteCode(event.target.value)} autoComplete="off" required />
+              </Field>
+            </>
+          ) : (
+            <>
+              <Field label={t("auth.username")}>
+                <Input dir="ltr" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" autoFocus required />
+              </Field>
+              <Field label={t("auth.password")} error={error}>
+                <Input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required />
+              </Field>
+            </>
+          )}
 
           <Button type="submit" variant="primary" block loading={isSigningIn}>
             {t("auth.signIn")}
+          </Button>
+          <Button type="button" variant="ghost" onClick={() => { setRecovering(!recovering); setError(null); }}>
+            {t(recovering ? "admin.backToSignIn" : "admin.forgotCredentials")}
           </Button>
         </form>
 

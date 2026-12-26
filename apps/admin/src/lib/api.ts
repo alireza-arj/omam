@@ -152,6 +152,11 @@ export const api = {
       method: "POST",
       body: { username, password, deviceName: "Admin panel" },
     }),
+  inviteLogin: (inviteCode: string) =>
+    request<AuthResponseDto>("/auth/invite-login", {
+      method: "POST",
+      body: { inviteCode, deviceName: "Admin panel" },
+    }),
   me: () => request<SessionUserResponseDto>("/auth/me"),
   logout: () => request<null>("/auth/logout", { method: "POST" }),
   changePassword: (currentPassword: string, nextPassword: string) =>

@@ -8,7 +8,7 @@ import {
   type PropsWithChildren,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { AuthMembershipDto, AuthUserDto, OrgRole } from "@omam/contracts";
+import type { AuthMembershipDto, AuthResponseDto, AuthUserDto, OrgRole } from "@omam/contracts";
 import { roleAtLeast } from "@omam/contracts";
 import { DEFAULT_CALENDAR, asCalendarSystem, type CalendarSystem } from "@omam/calendar";
 import { api, readToken, writeToken } from "./api";
@@ -22,6 +22,7 @@ type SessionValue = {
   isReady: boolean;
   isSigningIn: boolean;
   signIn: (username: string, password: string) => Promise<void>;
+  signInWithInvite: (inviteCode: string) => Promise<void>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
   teams: AuthMembershipDto[];
@@ -77,11 +78,11 @@ export function SessionProvider({ children }: PropsWithChildren) {
     refresh().finally(() => setIsReady(true));
   }, [refresh]);
 
-  const signIn = useCallback(async (username: string, password: string) => {
+  const authenticate = useCallback(async (login: () => Promise<AuthResponseDto>) => {
     setIsSigningIn(true);
 
     try {
-      const result = await api.login(username, password);
+      const result = await login();
 
       // The panel is for running the team, not for logging your own hours.
       writeToken(result.token);
@@ -93,10 +94,18 @@ export function SessionProvider({ children }: PropsWithChildren) {
       setUser(result.user);
       setMembership(selected);
       if (selected) adoptLanguage(selected.language);
+    } catch (error) {
+      writeToken(null);
+      throw error;
     } finally {
       setIsSigningIn(false);
     }
   }, [adoptLanguage, queryClient]);
+
+  const signIn = useCallback((username: string, password: string) =>
+    authenticate(() => api.login(username, password)), [authenticate]);
+  const signInWithInvite = useCallback((inviteCode: string) =>
+    authenticate(() => api.inviteLogin(inviteCode)), [authenticate]);
 
   const selectTeam = useCallback(async (organizationId: string) => {
     setIsSwitching(true);
@@ -132,12 +141,13 @@ export function SessionProvider({ children }: PropsWithChildren) {
       isReady,
       isSigningIn,
       signIn,
+      signInWithInvite,
       signOut,
       refresh,
       teams, selectTeam, isSwitching,
       can: (role) => Boolean(membership && roleAtLeast(membership.role, role)),
     }),
-    [isReady, isSigningIn, membership, refresh, signIn, signOut, user, teams, selectTeam, isSwitching],
+    [isReady, isSigningIn, membership, refresh, signIn, signInWithInvite, signOut, user, teams, selectTeam, isSwitching],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
